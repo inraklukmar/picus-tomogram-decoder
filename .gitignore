@@ -1,0 +1,18 @@
+# never publish data or results
+data/
+results*/
+validation*/*.csv
+validation*/*.png
+figures/*.png
+figures/captions.txt
+releases/
+docs/
+*.model
+*.xlsx
+*.xls
+*.jpg
+*.jpeg
+*.png
+*.zip
+__pycache__/
+*.pyc
