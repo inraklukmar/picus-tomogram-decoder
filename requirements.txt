@@ -3,3 +3,5 @@ scipy
 pillow
 scikit-image
 matplotlib
+pandas
+openpyxl

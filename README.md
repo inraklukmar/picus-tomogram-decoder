@@ -20,7 +20,7 @@ the scans come from protected trees and cannot be shared.
 pip install -r requirements.txt
 ```
 
-Python 3.9 or later; numpy, scipy, pillow, scikit-image, matplotlib.
+Python 3.9 or later; numpy, scipy, pillow, scikit-image, matplotlib (pandas and openpyxl for validation and Paper 2).
 
 ## Use
 
@@ -43,6 +43,26 @@ python validation/evaluate_truth.py setA="<folder>" setB="<folder>"
 -> `validation/accuracy_per_scan.csv`, `accuracy_summary.csv`, `bland_altman.png`.
 A held-out set can be run into separate folders with `holdout/run_holdout.py` (`collect`, `run`, `evaluate`),
 and the paper's figures redrawn with `figures/make_figures.py dev="<folder>" holdout="<folder>"`.
+
+## Paper 2: do decoded images reproduce the measured voltages?
+
+`paper2/` tests decoded models against the voltages PiCUS actually measured. For each scan with a
+`.model` file, a measurement log (`.xlsx`) and a decoded image, a 2.5-D finite-element forward model
+(`paper2/forward/fem2d.py`, numpy/scipy) predicts the transfer resistance of every quadrupole from four models:
+the model file (B), the model file clipped to the colour-scale ends (clip), image values on the PiCUS mesh (C),
+and a model built from the image alone, mesh and electrodes included (D).
+
+```
+python run_all.py                                     # decode the images first
+python paper2/run_voltages.py data="<scan folder>"    # forward runs, metrics, paired tests
+python paper2/noise_checks.py                         # reciprocal noise by species, noise-weighted misfit
+python paper2/make_figures_p2.py                      # Figures 1-4
+python paper2/make_fig5_worked_scan.py                # Figure 5 (one worked scan)
+```
+
+The scan folder is read in place; `paper2/forward/ert_data.py` maps its top-level folder names to sets.
+Outputs (CSV, TXT, PNG) are written to `paper2/` and hold measured readings, so `.gitignore` keeps them
+out of the repository.
 
 ## Published figures
 
@@ -67,6 +87,9 @@ v1.3 (11 Dec 2026): the frozen pipeline used for the Paper 1 results. Changes af
 robust axis fit (v1.1), warning when an axis label is dropped (v1.2), warning for colour scales wider
 than 50x (v1.3). The decoding code in `tomoreverse/` is byte-identical to the frozen version;
 only comments and default folder names in the validation and figure scripts were changed for release.
+
+v1.4 (14 Dec 2026): adds `paper2/` (forward model and voltage tests for Paper 2). Nothing in
+`tomoreverse/` or the Paper 1 scripts changed.
 
 ## Citation
 

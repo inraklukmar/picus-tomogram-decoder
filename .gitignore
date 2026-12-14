@@ -16,3 +16,7 @@ docs/
 *.zip
 __pycache__/
 *.pyc
+# Paper 2 outputs hold measured readings: never publish
+paper2/*.csv
+paper2/*.txt
+paper2/_check/
