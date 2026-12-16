@@ -113,6 +113,9 @@ def main(args):
         mae_centroid=mae(g.e_centroid), mae_pixel_mean=mae(g.e_area),
         mae_area_weighted=(10 ** np.average(np.abs(g.e_centroid), weights=g.area_cm2) - 1) * 100)), include_groups=False)
     per.groupby("split").median().to_csv(OUT / "sampling_per_scan_medians.csv")
+    # share of the stem cross-section (by area) covered by the scored cells
+    area = cells.groupby(["split", "scan"]).apply(lambda g: 100 * g.area_cm2[g.inside].sum() / g.area_cm2.sum(), include_groups=False)
+    area.groupby(level=0).describe().to_csv(OUT / "scored_area_share.csv")
     ci["footprint"] = pd.cut(ci.n_pixels, [0, 10, 25, 50, 100, 1e9], labels=["1-10", "11-25", "26-50", "51-100", ">100"])
     ci.groupby(["split", "footprint"], observed=True).apply(lambda g: pd.Series(dict(cells=len(g), mae_centroid=mae(g.e_centroid),
         mae_pixel_mean=mae(g.e_area))), include_groups=False).to_csv(OUT / "sampling_by_footprint.csv")
@@ -176,7 +179,8 @@ def main(args):
                     i = rng.integers(0, len(x), len(x)); boots.append((x[i] * y[i]).sum() / (x[i] ** 2).sum())
                 A = np.c_[np.ones_like(x), x]; coef = np.linalg.lstsq(A, y, rcond=None)[0]
                 pd.DataFrame([dict(n=len(x), slope_origin=slope, slope_ci95_lo=np.percentile(boots, 2.5), slope_ci95_hi=np.percentile(boots, 97.5),
-                                   r2_origin=1 - ((y - slope * x) ** 2).sum() / ((y - y.mean()) ** 2).sum(),
+                                   r2_origin=1 - ((y - slope * x) ** 2).sum() / ((y - y.mean()) ** 2).sum(),          # centred
+                                   r2_origin_uncentred=1 - ((y - slope * x) ** 2).sum() / (y ** 2).sum(),
                                    intercept_free=coef[0], slope_free=coef[1], r2_free=1 - ((y - A @ coef) ** 2).sum() / ((y - y.mean()) ** 2).sum(),
                                    pearson=pearsonr(x, y)[0], spearman=spearmanr(x, y)[0])]).to_csv(OUT / "colour_step_fit.csv", index=False)
     pd.DataFrame(rows).to_csv(OUT / "scan_level_stats.csv", index=False)
