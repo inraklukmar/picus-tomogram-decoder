@@ -20,3 +20,4 @@ __pycache__/
 paper2/*.csv
 paper2/*.txt
 paper2/_check/
+paper2/checks/

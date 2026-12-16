@@ -58,6 +58,7 @@ python paper2/run_voltages.py data="<scan folder>"    # forward runs, metrics, p
 python paper2/noise_checks.py                         # reciprocal noise by species, noise-weighted misfit
 python paper2/make_figures_p2.py                      # Figures 1-4
 python paper2/make_fig5_worked_scan.py                # Figure 5 (one worked scan)
+python paper2/reviewer_checks.py all data="<scan folder>"   # solver benchmark, calibration, Test E, sensitivity, tree-level statistics
 ```
 
 The scan folder is read in place; `paper2/forward/ert_data.py` maps its top-level folder names to sets.
@@ -87,6 +88,8 @@ v1.3 (11 Dec 2026): the frozen pipeline used for the Paper 1 results. Changes af
 robust axis fit (v1.1), warning when an axis label is dropped (v1.2), warning for colour scales wider
 than 50x (v1.3). The decoding code in `tomoreverse/` is byte-identical to the frozen version;
 only comments and default folder names in the validation and figure scripts were changed for release.
+
+v1.5 (16 Dec 2026): adds `paper2/reviewer_checks.py`: exact 2.5-D disc benchmark (uniform and resistive core), split of solver error into mesh and wavenumber parts, stem-length share, calibration with and without fitted factors, factorial Test E, electrode shifts (1-3 mm), outline +0.3 cm, decoded-electrode offsets, tree-level Wilcoxon tests and cluster bootstrap (seed 7), and the all-176-scan sensitivity analysis. Outputs go to `paper2/checks/`, which `.gitignore` keeps out of the repository. Code only, no data.
 
 v1.4 (14 Dec 2026): adds `paper2/` (forward model and voltage tests for Paper 2). Nothing in
 `tomoreverse/` or the Paper 1 scripts changed.
