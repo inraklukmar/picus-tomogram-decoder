@@ -9,7 +9,7 @@
   4. Warning performance (sensitivity, specificity) for versions 1 and 1.3 on the held-out scans.
   5. Error against colour-step size: fit through the origin (bootstrap interval, R^2) and with free intercept.
   6. Sensitivity: rescoring mismatched scans with the displayed clipping counts; bootstrap with unidentified scans
-     pooled per set.
+     pooled per set; pooled Bland-Altman limits on unique held-out scans from per-scan moments.
 
 Code only. Reads the decoded outputs (results/, results_holdout/), the per-scan accuracy tables written by
 evaluate_truth.py (validation/, validation_holdout/, validation_holdout_v1/) and the model files in place;
@@ -190,6 +190,17 @@ def main(args):
         b = [np.median(df.loc[np.concatenate([idx[c] for c in r2.choice(cl, len(cl))]), "mae_pct"]) for _ in range(2000)]
         rows.append(dict(set=name, clusters=len(cl), ci95_lo=np.percentile(b, 2.5), ci95_hi=np.percentile(b, 97.5)))
     pd.DataFrame(rows).to_csv(OUT / "bootstrap_grouping_sensitivity.csv", index=False)
+    # pooled Bland-Altman limits on the 163 unique held-out scans, exactly from per-scan moments
+    # (version 1 kept only per-scan results: cells, mean log error via bias_pct, RMS log error via rmse_pct)
+    rows = []
+    for name, folder in (("held-out v1", "validation_holdout_v1"), ("held-out v1.3", "validation_holdout")):
+        df = pd.read_csv(HERE / folder / "accuracy_per_scan.csv"); df = df[~df.template_image]
+        for subset, d in (("all images", df), ("unique scans", df.drop_duplicates("scan"))):
+            n = d.cells_compared.to_numpy(float); m = np.log10(1 + d.bias_pct.to_numpy() / 100); q = np.log10(1 + d.rmse_pct.to_numpy() / 100)
+            N = n.sum(); mu = (n * m).sum() / N; sd = np.sqrt(((n * q ** 2).sum() / N - mu ** 2) * N / (N - 1))
+            rows.append(dict(set=name, subset=subset, scans=len(d), cells=int(N), bias_pct=(10 ** mu - 1) * 100,
+                             loa_lo_pct=(10 ** (mu - 1.96 * sd) - 1) * 100, loa_hi_pct=(10 ** (mu + 1.96 * sd) - 1) * 100))
+    pd.DataFrame(rows).to_csv(OUT / "bland_altman_from_scan_moments.csv", index=False)
     print("written to", OUT)
 
 
