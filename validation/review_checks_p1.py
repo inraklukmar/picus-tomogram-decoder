@@ -8,6 +8,8 @@
      and colour-step size.
   4. Warning performance (sensitivity, specificity) for versions 1 and 1.3 on the held-out scans.
   5. Error against colour-step size: fit through the origin (bootstrap interval, R^2) and with free intercept.
+  6. Sensitivity: rescoring mismatched scans with the displayed clipping counts; bootstrap with unidentified scans
+     pooled per set.
 
 Code only. Reads the decoded outputs (results/, results_holdout/), the per-scan accuracy tables written by
 evaluate_truth.py (validation/, validation_holdout/, validation_holdout_v1/) and the model files in place;
@@ -123,6 +125,24 @@ def main(args):
     grid = np.arange(0.0500, 0.0540, 0.00005)
     pd.DataFrame(dict(factor=grid, dev=[fits(ends[ends.split == "results"], f) for f in grid],
                       held_out=[fits(ends[ends.split == "results_holdout"], f) for f in grid])).to_csv(OUT / "clipping_factor_scan.csv", index=False)
+    # rescore the mismatched scans with the clipping counts implied by the displayed scale ends
+    rows = []
+    for _, e in ends[~ends.fits_rule].iterrows():
+        label, tf = find_truth(e.scan, roots)
+        d = next(p for p in (HERE / e.split).iterdir() if scan_id(p.name) == e.scan)
+        t = np.loadtxt(tf); rt = t[:, 6]; n = len(rt); cen = t[:, :6].reshape(n, 3, 2).mean(1) * 100
+        r = np.load(d / "raster.npz"); X, Y, rho = r["x_cm"], r["y_cm"], r["rho"]
+        rec = rho[np.argmin(np.abs(Y[:, None] - cen[None, :, 1]), 0), np.argmin(np.abs(X[:, None] - cen[None, :, 0]), 0)]
+        s = np.sort(rt)
+        def score(tl, th):
+            ins = (rt >= s[tl]) & (rt <= s[n - 1 - th]) & np.isfinite(rec)
+            return mae(np.log10(rec[ins]) - np.log10(rt[ins]))
+        tl = int(round(np.mean(e.lo_pos))) if e.lo_pos[0] >= 0 else e.t_rule
+        th = n - 1 - int(round(np.mean(e.hi_pos))) if e.hi_pos[0] >= 0 else e.t_rule
+        rows.append(dict(scan_cells=n, t_rule=e.t_rule, t_lo_displayed=tl, t_hi_displayed=th,
+                         excluded_rule_pct=200 * e.t_rule / n, excluded_displayed_pct=100 * (tl + th) / n,
+                         mae_rule=score(e.t_rule, e.t_rule), mae_displayed=score(tl, th)))
+    pd.DataFrame(rows).to_csv(OUT / "clipping_count_sensitivity.csv", index=False)
 
     # 3. scan-level statistics with tree-cluster bootstrap
     tree_of = {}
@@ -160,6 +180,16 @@ def main(args):
                                    intercept_free=coef[0], slope_free=coef[1], r2_free=1 - ((y - A @ coef) ** 2).sum() / ((y - y.mean()) ** 2).sum(),
                                    pearson=pearsonr(x, y)[0], spearman=spearmanr(x, y)[0])]).to_csv(OUT / "colour_step_fit.csv", index=False)
     pd.DataFrame(rows).to_csv(OUT / "scan_level_stats.csv", index=False)
+    # sensitivity: unidentified scans pooled into one cluster per set (most conservative grouping)
+    rows = []
+    for name, folder in (("development", "validation"), ("held-out v1", "validation_holdout_v1")):
+        df = pd.read_csv(HERE / folder / "accuracy_per_scan.csv")
+        df = df[~df.template_image].drop_duplicates("scan").reset_index(drop=True)
+        df["cluster"] = [tree_of.get(s, "set|" + ds) for s, ds in zip(df.scan, df.dataset)]
+        r2 = np.random.default_rng(11); cl = df.cluster.unique(); idx = {c: df.index[df.cluster == c] for c in cl}
+        b = [np.median(df.loc[np.concatenate([idx[c] for c in r2.choice(cl, len(cl))]), "mae_pct"]) for _ in range(2000)]
+        rows.append(dict(set=name, clusters=len(cl), ci95_lo=np.percentile(b, 2.5), ci95_hi=np.percentile(b, 97.5)))
+    pd.DataFrame(rows).to_csv(OUT / "bootstrap_grouping_sensitivity.csv", index=False)
     print("written to", OUT)
 
 

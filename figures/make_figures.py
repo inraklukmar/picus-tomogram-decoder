@@ -156,6 +156,9 @@ def fig2(tr_dev, tr_hold):
         both = np.r_[tr["t_lo"], tr["t_hi"]]
         nn = np.r_[tr["n"], tr["n"]]
         ax.scatter(nn, both, s=9, color=c, alpha=0.6, lw=0, label=lab, zorder=2)
+    big = tr_hold[tr_hold["n"] > 700]                     # 18- and 24-electrode meshes: off the rule (Q1)
+    ax.scatter(np.r_[big["n"], big["n"]], np.r_[big["t_lo"], big["t_hi"]], s=34, facecolor="none",
+               edgecolor="#C44E52", lw=1.0, zorder=3, label="large meshes off the rule")
     ax.set_xlabel("Cells in the mesh, n")
     ax.set_ylabel("Cells beyond each scale end")
     ax.legend(loc="upper left", handletextpad=0.2)
